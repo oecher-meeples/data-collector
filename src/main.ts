@@ -15,6 +15,7 @@ import { initOverlays } from './ui/overlay';
 
 const video = h('video');
 const el: CaptureElements = {
+  stage: h('div', { className: 'stage' }),
   title: h('h1'),
   counter: h('small'),
   number: h('div', { className: 'number' }),
@@ -23,6 +24,7 @@ const el: CaptureElements = {
   cameraMessage: h('div', { className: 'camera-message', hidden: true }),
   panel: h('main', { className: 'panel' }),
 };
+el.stage.append(video, h('div', { className: 'guide' }), el.number, el.hint, el.controls, el.cameraMessage);
 const banners = h('div', { className: 'banners' });
 const overlays = h('div');
 const sheet = (open: typeof openList | typeof openExport) => () => {
@@ -41,16 +43,7 @@ document.getElementById('app')!.append(
     button('Export ⇪', () => sheet(openExport)()),
   ),
   banners,
-  h(
-    'div',
-    { className: 'stage' },
-    video,
-    h('div', { className: 'guide' }),
-    el.number,
-    el.hint,
-    el.controls,
-    el.cameraMessage,
-  ),
+  el.stage,
   el.panel,
   overlays,
 );

@@ -13,6 +13,7 @@ import { eanText, summary, thumbnails } from './entries';
 import { confirmTwice, dialog, guarded, keypad, overlayOpen, showImage, textPrompt, toast } from './overlay';
 
 export interface CaptureElements {
+  stage: HTMLElement;
   title: HTMLElement;
   counter: HTMLElement;
   number: HTMLElement;
@@ -74,6 +75,7 @@ export class CaptureView {
     const step = this.step;
     const complete = this.entries.filter((e) => e.status === 'complete');
     const fresh = complete.filter((e) => e.exportedAt === null).length;
+    this.el.stage.dataset.step = step;
     this.el.title.textContent = TITLES[step];
     this.el.counter.textContent = `${complete.length} erfasst · ${fresh} nicht exportiert`;
     this.el.number.textContent = this.active && step !== 'qr' ? entryLabel(this.active) : '';

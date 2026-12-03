@@ -7,7 +7,8 @@ interface ExtendedCapabilities extends MediaTrackCapabilities {
 }
 
 const CAMERA_KEY = 'spiele-erfassung.camera';
-const SIZE = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+// 4:3 nutzt den Sensor breiter als 16:9; hochkant passt ein Cover so aus kürzerem Abstand ins Bild.
+const SIZE = { width: { ideal: 1920 }, height: { ideal: 1440 } };
 
 export class Camera {
   state: CameraState = 'off';
@@ -169,7 +170,7 @@ export class Camera {
   private async tune(): Promise<void> {
     if (this.capabilities.focusMode?.includes('continuous')) await this.apply({ focusMode: 'continuous' });
     if (this.torchOn && this.canTorch) await this.apply({ torch: true });
-    if (this.zoom > 1 && this.zoomRange) await this.apply({ zoom: this.zoom });
+    if (this.zoom !== 1 && this.zoomRange) await this.apply({ zoom: this.zoom });
     this.onChange();
   }
 
@@ -193,7 +194,9 @@ export class Camera {
   async cycleZoom(): Promise<void> {
     const range = this.zoomRange;
     if (!range) return;
-    const next = [1, 1.5, 2, 3].find((z) => z > this.zoom && z <= range.max) ?? Math.max(1, range.min);
+    // Bietet die Kamera Weitwinkel (< 1×), gehört er mit zur Auswahl.
+    const steps = [...(range.min < 1 ? [range.min] : []), 1, 1.5, 2, 3].filter((z) => z <= range.max);
+    const next = steps.find((z) => z > this.zoom) ?? steps[0]!;
     if (await this.apply({ zoom: next })) this.zoom = next;
     this.onChange();
   }

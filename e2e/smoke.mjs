@@ -187,6 +187,11 @@ try {
   await page.locator('.thumbs figure').nth(2).waitFor();
   await until('.panel .note', /Anleitung fehlt/);
   await page.waitForTimeout(500);
+  assert.deepEqual(
+    await page.evaluate(() => [getComputedStyle(document.querySelector('video')).objectFit, getComputedStyle(document.querySelector('.guide')).display]),
+    ['contain', 'none'],
+    'Cover-Vorschau zeigt das ganze Bild ohne Rahmen',
+  );
   await shot('03-cover');
   ok('Neuladen in Schritt 3 behält Fotos und Notiz');
   await tap('Fertig ✓');
