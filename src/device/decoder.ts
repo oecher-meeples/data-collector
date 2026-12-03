@@ -1,12 +1,17 @@
 import {
   BarcodeFormat,
   BinaryBitmap,
+  ChecksumException,
   DecodeHintType,
+  FormatException,
   GlobalHistogramBinarizer,
   HybridBinarizer,
-  MultiFormatReader,
+  IllegalArgumentException,
+  MultiFormatOneDReader,
   NotFoundException,
+  QRCodeReader,
   RGBLuminanceSource,
+  type Result,
 } from '@zxing/library';
 
 export type ScanMode = 'qr' | 'ean';
@@ -26,10 +31,6 @@ interface NativeDetectorClass {
 }
 
 const NATIVE_FORMATS: Record<ScanMode, string[]> = { qr: ['qr_code'], ean: ['ean_13', 'ean_8', 'upc_a'] };
-const ZXING_FORMATS: Record<ScanMode, BarcodeFormat[]> = {
-  qr: [BarcodeFormat.QR_CODE],
-  ean: [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8],
-};
 
 /** Bildausschnitt (Anteil, zentriert), maximale Kantenlänge, Drehung und Binarisierung. */
 interface Variant {
@@ -42,10 +43,14 @@ interface Variant {
 
 // Reihum je Bild eine Variante: erhöht die Trefferquote, ohne die Bildrate zu drücken.
 const VARIANTS: Record<ScanMode, Variant[]> = {
+  // ZXing liest QR-Codes mit wenigen Pixeln je Modul deutlich zuverlässiger, daher stark verkleinern.
   qr: [
+    { w: 1, h: 0.6, max: 480 },
     { w: 1, h: 0.6, max: 1000 },
-    { w: 1, h: 1, max: 1280 },
-    { w: 0.6, h: 0.4, max: 1000, histogram: true },
+    { w: 0.7, h: 0.45, max: 320 },
+    { w: 1, h: 1, max: 640 },
+    { w: 1, h: 0.6, max: 360 },
+    { w: 1, h: 1, max: 1280, histogram: true },
   ],
   ean: [
     { w: 1, h: 0.5, max: 1600 },
@@ -56,19 +61,21 @@ const VARIANTS: Record<ScanMode, Variant[]> = {
   ],
 };
 
-function createReader(mode: ScanMode): MultiFormatReader {
-  const reader = new MultiFormatReader();
-  reader.setHints(
-    new Map<DecodeHintType, unknown>([
-      [DecodeHintType.POSSIBLE_FORMATS, ZXING_FORMATS[mode]],
-      [DecodeHintType.TRY_HARDER, true],
-    ]),
-  );
-  return reader;
+const HINTS = new Map<DecodeHintType, unknown>([
+  [DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8]],
+  [DecodeHintType.TRY_HARDER, true],
+]);
+const MISSES = [NotFoundException, ChecksumException, FormatException, IllegalArgumentException];
+
+// Reader direkt statt MultiFormatReader: dieser meldet jeden Fehlversuch als Konsolenwarnung.
+function createReaders(): Record<ScanMode, (bitmap: BinaryBitmap) => Result> {
+  const qr = new QRCodeReader();
+  const ean = new MultiFormatOneDReader(HINTS);
+  return { qr: (bitmap) => qr.decode(bitmap, HINTS), ean: (bitmap) => ean.decode(bitmap, HINTS) };
 }
 
 export class Decoder {
-  private readonly readers: Record<ScanMode, MultiFormatReader> = { qr: createReader('qr'), ean: createReader('ean') };
+  private readonly readers = createReaders();
   private readonly work = document.createElement('canvas');
   private native: Partial<Record<ScanMode, NativeDetector>> = {};
   private nativeFailures = 0;
@@ -149,12 +156,12 @@ export class Decoder {
     const source = new RGBLuminanceSource(gray, width, height);
     const binarizer = variant.histogram ? new GlobalHistogramBinarizer(source) : new HybridBinarizer(source);
     try {
-      const result = this.readers[mode].decodeWithState(new BinaryBitmap(binarizer));
+      const result = this.readers[mode](new BinaryBitmap(binarizer));
       const format = BarcodeFormat[result.getBarcodeFormat()]!.toLowerCase();
       return { text: result.getText(), format, engine: 'zxing' };
     } catch (error) {
-      if (!(error instanceof NotFoundException)) console.debug('ZXing', error);
-      return null;
+      if (MISSES.some((miss) => error instanceof miss)) return null;
+      throw error;
     }
   }
 }

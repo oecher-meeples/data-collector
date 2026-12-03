@@ -1,11 +1,9 @@
 import { button, h, row, type Child } from './dom';
 
 let root: HTMLElement;
-let onStackChange = () => {};
 
-export function initOverlays(element: HTMLElement, changed: () => void): void {
+export function initOverlays(element: HTMLElement): void {
   root = element;
-  onStackChange = changed;
 }
 
 export const overlayOpen = (): boolean => root.childElementCount > 0;
@@ -13,15 +11,7 @@ export const overlayOpen = (): boolean => root.childElementCount > 0;
 function push(className: string, ...children: Child[]): { element: HTMLElement; close: () => void } {
   const element = h('div', { className: `overlay ${className}` }, ...children);
   root.append(element);
-  onStackChange();
-  return {
-    element,
-    close() {
-      if (!element.isConnected) return;
-      element.remove();
-      onStackChange();
-    },
-  };
+  return { element, close: () => element.remove() };
 }
 
 export interface Sheet {

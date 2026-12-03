@@ -60,7 +60,11 @@ let storageError: string | null = null;
 function renderBanners(): void {
   const items: HTMLElement[] = [];
   if (storageError) {
-    items.push(h('div', { className: 'banner bad' }, `⚠ Speicherfehler: ${storageError}`));
+    const dismiss = () => {
+      storageError = null;
+      renderBanners();
+    };
+    items.push(h('div', { className: 'banner bad' }, `⚠ Speicherfehler: ${storageError}`, button('OK', dismiss)));
   }
   if (app.updates.available) {
     items.push(
@@ -100,7 +104,7 @@ const app: App = {
 };
 const capture = new CaptureView(app, el);
 
-initOverlays(overlays, () => {});
+initOverlays(overlays);
 renderBanners();
 
 addEventListener('error', (event) => diag.problem('window.onerror', event.error ?? event.message));
@@ -130,7 +134,8 @@ addEventListener('pageshow', (event) => {
 });
 
 async function start(): Promise<void> {
-  await requestPersistence();
+  // Nicht abwarten: manche Browser fragen hier nach und würden den Start blockieren.
+  void requestPersistence();
   await capture.refresh();
   diag.log('app-start', {
     appVersion: __APP_VERSION__,

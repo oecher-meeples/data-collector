@@ -38,6 +38,7 @@ button.xl { min-height: 80px; font-size: 21px; }
 .camera-message { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; background: rgb(0 0 0 / 85%); text-align: center; }
 
 .panel { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.shield { pointer-events: none; }
 .note { color: #cbd5e1; overflow-wrap: anywhere; }
 .warn { color: #fbbf24; font-weight: 600; }
 .thumbs { display: flex; gap: 8px; min-height: 80px; overflow-x: auto; }

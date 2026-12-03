@@ -42,6 +42,7 @@ export class CaptureView {
   private busy = false;
   private epoch = 0;
   private hintTimer = 0;
+  private shownStep: Step | null = null;
   private readonly gate = new ScanGate();
   private readonly scanFrame = document.createElement('canvas');
   private readonly photoFrame = document.createElement('canvas');
@@ -79,8 +80,16 @@ export class CaptureView {
     this.showHint(HINTS[step]);
     const panels = { qr: () => this.qrPanel(), ean: () => this.eanPanel(), cover: () => this.coverPanel() };
     this.el.panel.replaceChildren(...panels[step]().filter((c): c is Node => !!c));
+    if (step !== this.shownStep) this.shieldPanel();
+    this.shownStep = step;
     this.renderCamera();
     this.syncAttempt();
+  }
+
+  /** Nach einem Schrittwechsel kurz taub, damit ein Doppeltipp nicht die neue Taste darunter trifft. */
+  private shieldPanel(): void {
+    this.el.panel.classList.add('shield');
+    setTimeout(() => this.el.panel.classList.remove('shield'), 350);
   }
 
   renderCamera(): void {
@@ -135,6 +144,9 @@ export class CaptureView {
 
   private back(entryId: string, step: Step): void {
     this.app.diag.end('back');
+    // Den noch sichtbaren Code nicht sofort wieder auslösen lassen.
+    const code = step === 'qr' ? this.active?.qrRaw : this.active?.ean;
+    if (code) this.gate.hold(code);
     void this.goTo(entryId, step);
   }
 
@@ -165,9 +177,12 @@ export class CaptureView {
       }
     }
 
-    let replaces = active && active.inventoryNumber === number ? active.replaces : [];
+    const unchanged = active !== null && active.inventoryNumber === number;
+    // Wird dieselbe Nummer nachgetippt, bleibt der gescannte Rohtext erhalten.
+    const qrRaw = input.qrRaw ?? (unchanged ? active!.qrRaw : null);
+    let replaces = unchanged ? active!.replaces : [];
     const duplicates =
-      number === null || active?.inventoryNumber === number
+      number === null || unchanged
         ? []
         : this.entries.filter(
             (e) => e.status === 'complete' && e.inventoryNumber === number && e.entryId !== active?.entryId,
@@ -183,7 +198,7 @@ export class CaptureView {
       if (choice === 'replace') replaces = duplicates.map((e) => e.entryId);
     }
 
-    const saved = await this.save('Inventarnummer', () => this.app.store.assignNumber({ ...input, replaces }));
+    const saved = await this.save('Inventarnummer', () => this.app.store.assignNumber({ qrRaw, inventoryNumber: number, replaces }));
     if (saved) signal('success');
   }
 
